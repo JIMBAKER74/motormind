@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "motormind-kmp"
 include(":core")
+include(":engine")
