@@ -1,0 +1,57 @@
+# Generated into iosApp.xcodeproj with `xcodegen` (as in Texting with Santa); the
+# .xcodeproj is not checked in.
+name: iosApp
+options:
+  bundleIdPrefix: com.sirisdevelopment
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources: [iosApp]
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Motormind KMP
+        CFBundleShortVersionString: "0.1.0"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sirisdevelopment.motormind.kmp
+        CODE_SIGN_STYLE: Automatic
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        # The prebuilt LiteRT-LM libraries, cached by the Flutter app's build hook.
+        "LITERTLM_DIR[sdk=iphonesimulator*]": "$(HOME)/Library/Caches/flutter_gemma/native/ios_sim_arm64"
+        "LITERTLM_DIR[sdk=iphoneos*]": "$(HOME)/Library/Caches/flutter_gemma/native/ios_arm64"
+        FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
+        LIBRARY_SEARCH_PATHS: ["$(inherited)", "$(LITERTLM_DIR)"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-lLiteRtLm", "-lc++"]
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    preBuildScripts:
+      - name: Compile Kotlin Framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Embed LiteRT-LM
+        # The engine and its companions go in the app's Frameworks folder, signed
+        # with the app's identity, so a device can load them.
+        script: |
+          set -e
+          dest="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+          mkdir -p "$dest"
+          for lib in libLiteRtLm libGemmaModelConstraintProvider libLiteRtMetalAccelerator libStreamProxy; do
+            if [ -f "$LITERTLM_DIR/$lib.dylib" ]; then
+              cp -f "$LITERTLM_DIR/$lib.dylib" "$dest/"
+              codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none "$dest/$lib.dylib"
+            fi
+          done
+        basedOnDependencyAnalysis: false

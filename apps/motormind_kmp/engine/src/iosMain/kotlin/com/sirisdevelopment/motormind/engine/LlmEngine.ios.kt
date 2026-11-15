@@ -74,9 +74,10 @@ actual fun openEngine(config: EngineConfig): LlmEngine {
     val convConfig = litert_lm_conversation_config_create() ?: error("conversation config could not be created")
     try {
         litert_lm_conversation_config_set_session_config(convConfig, session)
-        config.systemInstruction?.let {
-            litert_lm_conversation_config_set_system_message(convConfig, """{"role":"system","content":[{"type":"text","text":${jsonString(it)}}]}""")
-        }
+        // Plain text, as the Flutter app passes it; the parameter is named
+        // system_message_json, but a JSON message here was ignored (the
+        // model answered without its persona in the simulator, 2026-11-15).
+        config.systemInstruction?.let { litert_lm_conversation_config_set_system_message(convConfig, it) }
         val conversation = litert_lm_conversation_create(engine, convConfig)
             ?: run { litert_lm_engine_delete(engine); error("the conversation could not be created") }
         return IosLlmEngine(engine, conversation)
