@@ -1,0 +1,12 @@
+# Versions match the owner's Texting with Santa KMP project, so one toolchain
+# serves both.
+[versions]
+kotlin = "2.3.21"
+agp = "9.4.1"
+
+[libraries]
+kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
