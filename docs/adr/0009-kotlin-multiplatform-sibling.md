@@ -20,7 +20,7 @@ an iOS device. Two facts shape the answer:
 
 ## Options
 
-- **A. A KMP sibling app** in `apps/motormind_kmp`: a shared Kotlin core (the finance
+- **A. A KMP sibling app** in `mobile/` (first `apps/motormind_kmp`): a shared Kotlin core (the finance
   math, then the model contracts and pipeline), an engine module per platform (LiteRT-LM's
   Kotlin library on Android, its C API through cinterop on iOS), and a Compose
   Multiplatform UI hosted by a small SwiftUI app on iOS, the way Texting with Santa is

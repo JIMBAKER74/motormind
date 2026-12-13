@@ -10,7 +10,7 @@ The Flutter app already builds for iOS; what has kept it off an iPhone is a devi
 enough memory for the model. KMP is about sharing Kotlin between Android and iOS the way
 the owner's Texting with Santa does, with Motormind's core (finance math, the model's
 contracts) shared and each platform's engine and UI native. The sibling lives in
-`apps/motormind_kmp` and leaves the Flutter app untouched.
+`mobile/` and leaves the Flutter app untouched.
 
 ## Layout
 
@@ -27,7 +27,7 @@ Toolchain: Kotlin 2.3.21, AGP 9.4.1, Gradle 9.8.1, JDK 21, matching Texting with
 ## Run it
 
 ```bash
-cd apps/motormind_kmp
+cd mobile
 ./gradlew :core:jvmTest :core:testAndroidHostTest :core:iosSimulatorArm64Test
 ./gradlew :engine:iosSimulatorArm64Test
 cd iosApp && xcodegen generate   # then open iosApp.xcodeproj, or build with xcodebuild
