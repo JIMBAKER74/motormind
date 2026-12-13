@@ -1,6 +1,6 @@
 # ADR 0009 — A Kotlin Multiplatform sibling of the app, sharing its core
 
-**Status:** proposed, 2026-11-15 (the owner asked to see where it goes)
+**Status:** accepted, 2026-12-13 (proposed 2026-11-15; the owner chose KMP for Android too)
 **Relates to:** ADR 0002 (the model never does arithmetic), ADR 0005 (repository shape),
 `docs/KMP.md` (the plan and its status)
 
@@ -13,18 +13,18 @@ an iOS device. Two facts shape the answer:
    `flutter_edge_ai_litertlm`) supports iOS: Metal on a device, CPU in the simulator.
    What has kept it off an iPhone so far is a device with enough memory for Gemma 4 E2B
    (a 2.6 GB file) and the device build of the native library, not the framework.
-2. KMP is still worth doing for its own reasons: the owner's other app (Texting with
-   Santa) is KMP, Android and iOS teams increasingly share Kotlin, and Motormind's core is
-   already separated from its UI (the two pure-Dart packages), which is exactly the part
-   KMP shares best.
+2. KMP is still worth doing for its own reasons. Unlike older cross-platform frameworks it
+   is native to at least one platform (Android), and Motormind's core is already separated
+   from its UI (the two pure-Dart packages), which is exactly the part KMP shares best.
+   On 2026-12-13 the owner chose it for the Android app as well: the Flutter app is to be
+   replaced, not kept beside it.
 
 ## Options
 
 - **A. A KMP sibling app** in `mobile/` (first `apps/motormind_kmp`): a shared Kotlin core (the finance
   math, then the model contracts and pipeline), an engine module per platform (LiteRT-LM's
   Kotlin library on Android, its C API through cinterop on iOS), and a Compose
-  Multiplatform UI hosted by a small SwiftUI app on iOS, the way Texting with Santa is
-  built. The Flutter app stays as it is until the sibling can do what it does.
+  Multiplatform UI hosted by a small SwiftUI app on iOS. The Flutter app stays as it is until the sibling can do what it does.
 - **B. KMP under the Flutter app**: the core in Kotlin, called from Dart through platform
   channels. It adds a channel to every calculation, duplicates the Dart packages it
   replaces, and changes nothing about how the app reaches iOS.

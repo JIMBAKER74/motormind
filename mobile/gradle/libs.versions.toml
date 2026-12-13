@@ -1,5 +1,3 @@
-# Versions match the owner's Texting with Santa KMP project, so one toolchain
-# serves both.
 [versions]
 kotlin = "2.3.21"
 agp = "9.4.1"

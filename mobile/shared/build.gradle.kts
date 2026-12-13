@@ -5,7 +5,7 @@ plugins {
 }
 
 // The Compose Multiplatform screens, exported to the iOS host as the static
-// framework "Shared" (as in Texting with Santa). iOS only until the engine
+// framework "Shared". iOS only until the engine
 // has its Android side.
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->

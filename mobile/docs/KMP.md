@@ -7,9 +7,9 @@ the repo.
 ## Why, in one paragraph
 
 The Flutter app already builds for iOS; what has kept it off an iPhone is a device with
-enough memory for the model. KMP is about sharing Kotlin between Android and iOS the way
-the owner's Texting with Santa does, with Motormind's core (finance math, the model's
-contracts) shared and each platform's engine and UI native. The sibling lives in
+enough memory for the model. KMP is about sharing Kotlin between Android and iOS while
+staying native to Android, with Motormind's core (finance math, the model's contracts)
+shared and each platform's engine and UI native. The sibling lives in
 `mobile/` and leaves the Flutter app untouched.
 
 ## Layout
@@ -19,10 +19,10 @@ contracts) shared and each platform's engine and UI native. The sibling lives in
 | `core` | JVM, Android, iosArm64, iosSimulatorArm64 | The finance math, ported from `vehicle_finance` with its tests. Next: the `advisor_core` contracts (registry, present, guards, context record, pipeline) |
 | `engine` | iosArm64, iosSimulatorArm64 (Android next) | `LlmEngine`: one conversation with the on-device model. iOS: LiteRT-LM's C API through cinterop, linked against the same prebuilt v0.17.1 library the Flutter app caches |
 | `shared` | iOS (Android next) | Compose Multiplatform screens, exported to iOS as the static framework `Shared` |
-| `iosApp` | iOS | A SwiftUI host generated with xcodegen (`project.yml`), as in Texting with Santa; embeds and signs the LiteRT-LM libraries |
+| `iosApp` | iOS | A SwiftUI host generated with xcodegen (`project.yml`); embeds and signs the LiteRT-LM libraries |
 | `androidApp` (next) | Android | The Android host |
 
-Toolchain: Kotlin 2.3.21, AGP 9.4.1, Gradle 9.8.1, JDK 21, matching Texting with Santa.
+Toolchain: Kotlin 2.3.21, AGP 9.4.1, Gradle 9.8.1, JDK 21.
 
 ## Run it
 
