@@ -1,13 +1,21 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
 }
 
-// The Compose Multiplatform screens, exported to the iOS host as the static
-// framework "Shared". iOS only until the engine
-// has its Android side.
+// The Compose Multiplatform screens: an Android library for androidApp, and
+// the static framework "Shared" for the iOS host.
 kotlin {
+    android {
+        namespace = "com.sirisdevelopment.motormind.shared"
+        compileSdk = 37
+        minSdk = 26
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"

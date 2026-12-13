@@ -26,6 +26,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sirisdevelopment.motormind.kmp
         CODE_SIGN_STYLE: Automatic
         "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        # The simulator library (ios_sim_arm64) and the Kotlin target
+        # (iosSimulatorArm64) are arm64 only; a generic simulator build would
+        # otherwise ask Gradle for an x86_64 framework and fail.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         # The prebuilt LiteRT-LM libraries, cached by the Flutter app's build hook.
         "LITERTLM_DIR[sdk=iphonesimulator*]": "$(HOME)/Library/Caches/flutter_gemma/native/ios_sim_arm64"
         "LITERTLM_DIR[sdk=iphoneos*]": "$(HOME)/Library/Caches/flutter_gemma/native/ios_arm64"

@@ -24,3 +24,4 @@ rootProject.name = "motormind-kmp"
 include(":core")
 include(":engine")
 include(":shared")
+include(":androidApp")
