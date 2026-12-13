@@ -1,4 +1,14 @@
-# Motormind AI — Dynamic design requirements
+# Rules: dynamic design (the tooling)
+
+**Read this first (2026-12-13).** These are the requirements of the tooling, not of the
+product: the owner called dynamic design "just the tooling" ([`product.md`](product.md),
+R-PROD-6). They were written for the Flutter app, in which the on-device model composed
+the screen. That is paused for the on-device model (R-PROD-5): the requirements in which
+the model presents, replaces, focuses or closes components (DD-R1 to R5, R35 to R40) stay
+as written, and whether they move to the central AI is an open question. The ones about
+the shopper (dead taps as signals, what changed, staleness, images from the shopper's own
+browsing, numbers from tools) carry on for every team. Status and device dates are the
+Flutter app's.
 
 The `DD-R` list, moved into the repo on 2026-11-10 so a change and the requirement it
 serves can be reviewed together. The narrative behind it (the idea, the principles, the
@@ -10,7 +20,7 @@ said), not built. **Device:** the date the behavior was last seen working on a d
 emulator with the real model; blank means unit tests only. **Done when** is the
 observable check: on screen, in the developer log, or in a named test.
 
-Precedence when sources disagree: this file, then the design notes, then the backlog.
+Precedence when sources disagree: the code, then `kb/`, then the design notes and the backlog.
 
 ## Vocabulary and composition
 

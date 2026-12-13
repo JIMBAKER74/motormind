@@ -281,7 +281,7 @@ VA-10, then VA-8 and VA-12.
   keys with a legend read once (C28); `replaces` (Q105); a display decision about a
   screen that has since changed is dropped (Q105); focus and close reach the
   conversation's cards; the ask-with-a-card rule sharpened and every prompt example in
-  words (Q99); `docs/REQUIREMENTS.md` with status, device date and "done when" (Q106).
+  words (Q99); `docs/REQUIREMENTS.md` (now `kb/requirements/dynamic_design.md`) with status, device date and "done when" (Q106).
   Found on the headless emulator and fixed: a `present(...)` example copied into the
   reply as text (now run as a call); a choice without its question (now shown); the
   record's own `[Screen …]` echoed in a reply (now removed). **Done.** Device: the
