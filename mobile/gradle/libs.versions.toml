@@ -3,8 +3,10 @@ kotlin = "2.3.21"
 agp = "9.4.1"
 composeMultiplatform = "1.12.1"
 coroutines = "1.10.2"
+litertlm = "0.17.1"
 
 [libraries]
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 

@@ -40,7 +40,7 @@ private class IosLlmEngine(
             val response = litert_lm_conversation_send_message(conversation, message, null, args)
                 ?: error("send_message returned null")
             try {
-                return litert_lm_json_response_get_string(response)?.toKString().orEmpty()
+                return replyText(litert_lm_json_response_get_string(response)?.toKString().orEmpty())
             } finally {
                 litert_lm_json_response_delete(response)
             }

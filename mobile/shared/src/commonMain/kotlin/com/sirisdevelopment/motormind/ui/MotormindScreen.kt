@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.sirisdevelopment.motormind.engine.EngineConfig
 import com.sirisdevelopment.motormind.engine.LlmEngine
 import com.sirisdevelopment.motormind.engine.openEngine
-import com.sirisdevelopment.motormind.engine.replyText
 import com.sirisdevelopment.motormind.finance.CreditBand
 import com.sirisdevelopment.motormind.finance.defaultAprTable
 import com.sirisdevelopment.motormind.finance.fixed
@@ -98,7 +97,7 @@ fun MotormindScreen(modelPath: String, cacheDir: String?) {
                             scope.launch {
                                 val clock = TimeSource.Monotonic.markNow()
                                 reply = try {
-                                    replyText(withContext(Dispatchers.Default) { engine.send(question) })
+                                    withContext(Dispatchers.Default) { engine.send(question) }
                                 } catch (e: Exception) {
                                     "Something went wrong: ${e.message}"
                                 }

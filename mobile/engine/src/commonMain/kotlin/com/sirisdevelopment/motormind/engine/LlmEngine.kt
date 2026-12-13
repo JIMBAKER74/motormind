@@ -7,8 +7,8 @@ package com.sirisdevelopment.motormind.engine
  */
 interface LlmEngine : AutoCloseable {
     /**
-     * Sends [text] as the person's turn and returns the model's reply as the
-     * engine's JSON message (`{"role":"assistant","content":[...]}`).
+     * Sends [text] as the person's turn and returns the model's reply as
+     * plain text: the text parts of the engine's message, joined.
      */
     fun send(text: String): String
 }
@@ -30,7 +30,11 @@ data class EngineConfig(
 /** Opens [config]'s model; throws [IllegalStateException] when the engine cannot. */
 expect fun openEngine(config: EngineConfig): LlmEngine
 
-/** The reply's text parts joined, from the engine's JSON message. */
+/**
+ * The reply's text parts joined, from the engine's JSON message
+ * (`{"role":"assistant","content":[...]}`), the form LiteRT-LM's C API
+ * returns on iOS. Android's library returns a typed message instead.
+ */
 fun replyText(json: String): String =
     Regex("\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(json)
         .joinToString("") { it.groupValues[1].replace("\\n", "\n").replace("\\\"", "\"").replace("\\\\", "\\") }

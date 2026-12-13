@@ -22,10 +22,9 @@ class EngineSmokeTest {
         val clock = TimeSource.Monotonic.markNow()
         openEngine(EngineConfig(modelPath = path, maxTokens = 2048, cacheDir = NSTemporaryDirectory())).use { engine ->
             val loaded = clock.elapsedNow()
-            val json = engine.send("Reply with one short sentence about cars.")
-            val text = replyText(json)
+            val text = engine.send("Reply with one short sentence about cars.")
             println("engine smoke: loaded in $loaded, replied in ${clock.elapsedNow() - loaded}: $text")
-            assertTrue(text.isNotBlank(), "empty reply: $json")
+            assertTrue(text.isNotBlank(), "empty reply")
         }
     }
 }
