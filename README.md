@@ -20,7 +20,7 @@ in its own folder:
 
 | Team | Folder | What it is | Status |
 |---|---|---|---|
-| Mobile | [`mobile/`](mobile/) | The phone app, Kotlin Multiplatform on Android and iOS | iOS runs Gemma on-device and the shared finance core in the simulator; Android in progress |
+| Mobile | [`mobile/`](mobile/) | The phone app, Kotlin Multiplatform on Android and iOS | Runs Gemma on-device and the shared finance core on Android (emulator) and iOS (simulator); not yet on a real phone |
 | Browser | [`browser/`](browser/) | A concept browser built for car shopping | concept, no code |
 | Plugin | [`plugin/`](plugin/) | A concept extension for the browser a shopper already uses | concept, no code |
 
