@@ -112,3 +112,23 @@ Notes and comments written for the KMP app named another of the owner's projects
 source of its layout. The owner had not asked for that and the repository is public.
 Found by the owner's instruction for this round, then by a search of the repository.
 **Rule:** never name another project in this repository. (R-PUB-1)
+
+## L-16 `2026-12-13` A build command written down as passing had been broken all along
+
+`mobile/docs/KMP.md` gave an iOS build command against a generic simulator. On untouched
+`develop` it failed with "Unknown iOS simulator arch: 'x86_64'": a generic simulator build
+asks for x86_64, which neither the Kotlin target nor the cached engine library provides.
+Earlier rounds had built only for a named arm64 simulator. Found by the mobile team
+running the documented command in a clean worktree.
+**Rule:** a command written in a team's plan is run as written, in a clean checkout,
+before it is called passing. (`mobile/iosApp/project.yml` now excludes x86_64.)
+
+## L-17 `2026-12-13` The same engine has different APIs on each platform, and a library can be built with a newer Kotlin
+
+LiteRT-LM's Android library is not its C API in Kotlin: it has a typed `Message` (no
+JSON) and takes the system instruction as a system message. Its AAR is built with Kotlin
+2.4 and pulls kotlin-stdlib 2.4.0 into a Kotlin 2.3.21 build, which works only because the
+compiler reads one version ahead. Found by reading the AAR's classes with `javap` rather
+than writing from memory.
+**Rule:** read a library's real API from its artefact before coding against it; when a
+dependency's Kotlin is newer than ours, raise our Kotlin before taking its next version.
