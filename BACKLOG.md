@@ -254,6 +254,39 @@ VA-10, then VA-8 and VA-12.
   tool call logs its argument shape, and the prompt shows a `present choice` example.
   **Done in code and unit tests.** Open: not yet checked on a device (the warm-up's
   first-tap time, Back, airplane mode, whether the model asks with a choice card).
+- **VA-11.1.6** The model changes a card already on screen: `present` takes `action`
+  `focus` or `close` for a component the screen line names, so "back to the list" brings
+  the listings card forward instead of adding a copy, and a comparison can be closed. A
+  card that is not there is an error back to the model. First change operation of design
+  notes 5.4. **Done in code and unit tests.** Open: whether Gemma 4 E2B uses it on a
+  device.
+- **VA-11.1.7** The per-turn context record (design notes 5.3, DD-R36/R37/R39/R41/R42):
+  one `[Screen: …]` block with the screen's goal, the frame (how the person shops, the
+  surface, the keyboard), the active list by the app's ids (`c12 vehicle_card (r3, 22
+  cars) stage focused`) and `changed` (taps, the person's own stage changes, `returned
+  after 40m`). Each field travels only when it changed; nothing when nothing did; an
+  80-token budget drops the oldest items first and marks the cut; the estimate is logged
+  and on the Models screen per turn. `present(action, target: "c12")` names a card by id,
+  and a wrong id gets the stage's list back (DD-R38). The app's goal is a line of the
+  opening context (DD-R35). After ten minutes away the model gets a quiet turn in which
+  it may say where the person left off (DD-R14). **Done in code and unit tests.** Open:
+  the budget measured on a phone (DD-Q25); the display agent still gets its own one-line
+  state, not the record (5.1).
+- **VA-11.1.8** Every structured prompt can be set aside (DD-R12): a "Not now" control
+  on choice and form cards collapses the card to its question, marked "set aside", with
+  no turn; the model hears `the person set aside c7 choice` with the next one. **Done in
+  code and unit tests.** Open: "minimized" (kept on screen, smaller) is not built; the
+  dismiss covers the escape the requirement is for.
+- **VA-11.1.9** Round of 2026-11-10, from the owner's answers: the record in compact
+  keys with a legend read once (C28); `replaces` (Q105); a display decision about a
+  screen that has since changed is dropped (Q105); focus and close reach the
+  conversation's cards; the ask-with-a-card rule sharpened and every prompt example in
+  words (Q99); `docs/REQUIREMENTS.md` (now `kb/requirements/dynamic_design.md`) with status, device date and "done when" (Q106).
+  Found on the headless emulator and fixed: a `present(...)` example copied into the
+  reply as text (now run as a call); a choice without its question (now shown); the
+  record's own `[Screen …]` echoed in a reply (now removed). **Done.** Device: the
+  warm-up (first tap 1.4 to 2.3 s, was 12 to 14 s), Back and return, the offline note,
+  the record and the model's first choice card for "help me decide".
 - **VA-1.4.4** Tool results fit the window: a page read is trimmed to the context
   remaining, and old tool results leave the history before the window fills (measured: a
   4,096 window overflowed on the third turn; `clearHistory(replayHistory:)` is the

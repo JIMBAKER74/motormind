@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import '../guard/input_guard.dart';
 import '../guard/narration_guard.dart';
@@ -108,6 +109,62 @@ final class Presented extends TurnEvent {
   final bool automatic;
 }
 
+/// What a `present` call may do to a card already on screen, instead of
+/// adding one (design notes 5.4, change operations).
+enum ArrangeAction {
+  /// Show the card large again.
+  focus,
+
+  /// Take the card off the screen.
+  close;
+
+  /// Reads a `present` call's `action`; null for `show`, absent or unknown,
+  /// which present a new card as before. Accepts the near words a small
+  /// model writes for the same request.
+  static ArrangeAction? parse(Object? raw) => switch (raw?.toString().trim().toLowerCase()) {
+    'focus' || 'bring_forward' || 'show_again' => focus,
+    'close' || 'hide' || 'remove' || 'dismiss' => close,
+    _ => null,
+  };
+}
+
+/// The card a `present` call with an `action` names: the app's [id] from
+/// the active list ("c12"), or a registry [componentId] (optionally with a
+/// [resultId]) when the model names the kind of card instead.
+final class ArrangeTarget {
+  /// Creates a target; at least one of [id] and [componentId] is set.
+  const ArrangeTarget({this.id, this.componentId, this.resultId});
+
+  /// The app's id of the card, as the active list names it.
+  final String? id;
+
+  /// The registry id of the card.
+  final String? componentId;
+
+  /// The result the card renders from.
+  final String? resultId;
+
+  @override
+  String toString() => id ?? '${componentId ?? '?'}${resultId == null ? '' : ' ($resultId)'}';
+}
+
+/// Applies [action] to the card [target] names. Returns null when it was
+/// applied, else the error for the model, which should carry the active
+/// list (DD-R38: an invalid reference returns the list).
+typedef ArrangeHandler = String? Function(ArrangeAction action, ArrangeTarget target);
+
+/// A card already on screen was focused or closed by the model.
+final class Arranged extends TurnEvent {
+  /// Creates an event for [action] on [target].
+  const Arranged(this.action, this.target);
+
+  /// What was done to the card.
+  final ArrangeAction action;
+
+  /// The card acted on, as the model named it.
+  final ArrangeTarget target;
+}
+
 /// A `present` call failed validation; the model was told the [errors].
 final class PresentRejected extends TurnEvent {
   /// Creates an event carrying the validation [errors].
@@ -188,6 +245,7 @@ class TurnPipeline {
     FinanceToolHandlers? finance,
     BuyerProfile? profile,
     this.external,
+    this.arrange,
     this.guard = const NarrationGuard(),
     this.inputGuard = const InputProvenanceGuard(),
     this.policy = const PolicyCheck(),
@@ -207,6 +265,11 @@ class TurnPipeline {
   /// becomes an error result. Null when the build offers none, in which
   /// case such calls return an error.
   final ToolCallHandler? external;
+
+  /// Focuses or closes a card on screen for a `present` call with an
+  /// `action`. Null when the app has no screen to arrange, in which case
+  /// such calls return an error.
+  final ArrangeHandler? arrange;
 
   /// Checks numbers the model writes against tool results and user inputs.
   final NarrationGuard guard;
@@ -318,6 +381,9 @@ class TurnPipeline {
     StreamController<TurnEvent> out,
     Map<String, Object?> args,
   ) async {
+    if (ArrangeAction.parse(args['action']) case final action?) {
+      return _runArrange(out, action, args);
+    }
     // A compare that names listing ids but no result: the most recent
     // listings result holding all of them is the only sensible one (Gemma
     // 4 E2B left result_id out on the emulator, 2026-11-02).
@@ -336,6 +402,43 @@ class TurnPipeline {
     }
     out.add(Presented(request, result: target));
     return {'ok': true, 'shown': request.component.id};
+  }
+
+  /// A `present` call naming a card already on screen, by the app's id
+  /// (`target`) or by its component. Nothing is validated beyond the
+  /// component id: there are no props to check, and the app decides whether
+  /// such a card is there.
+  Map<String, Object?> _runArrange(
+    StreamController<TurnEvent> out,
+    ArrangeAction action,
+    Map<String, Object?> args,
+  ) {
+    Map<String, Object?> reject(String error) {
+      out.add(PresentRejected([error]));
+      return {'error': error};
+    }
+
+    // The id alone, from what a small model writes around it ("c2
+    // search_filters", "card 12").
+    final idMatch = RegExp(r'c?(\d+)').firstMatch(args['target']?.toString() ?? '');
+    final id = idMatch == null ? null : 'c${idMatch.group(1)}';
+    final componentId = args['component']?.toString();
+    final component = componentId == null ? null : ComponentRegistry.byId(componentId);
+    if ((id == null || id.isEmpty) && component == null) {
+      return reject(
+        'focus/close needs target, an id from the [Screen] active list, or a component on screen',
+      );
+    }
+    final target = ArrangeTarget(
+      id: id == null || id.isEmpty ? null : id,
+      componentId: component?.id,
+      resultId: args['result_id']?.toString(),
+    );
+    final handler = arrange;
+    if (handler == null) return reject('nothing on screen can be arranged in this build');
+    if (handler(action, target) case final error?) return reject(error);
+    out.add(Arranged(action, target));
+    return {'ok': true, action.name: target.toString()};
   }
 
   Future<Map<String, Object?>> _runExternal(
@@ -486,6 +589,19 @@ class TurnPipeline {
       out.add(GuardTripped(report, replaced: false));
     }
 
+    // A `present(...)` call written as text (Gemma 4 E2B copied the
+    // prompt's example into its reply on the headless emulator, 2026-11-10):
+    // it never reaches the person as code, and it is run as the call it
+    // meant to be, so the screen still changes.
+    final written = extractWrittenCalls(narration);
+    if (written.calls.isNotEmpty) {
+      narration = written.remainder;
+      for (final args in written.calls) {
+        await _runPresent(out, args);
+      }
+      out.add(NarrationReplaced(narration));
+    }
+
     // A model that writes "choice: option1: ..." meant to present a choice.
     // The app renders it as one and drops the prose list: the person should
     // get the tappable answers the model intended, not a transcript of the
@@ -564,7 +680,60 @@ String stripLeakedToolCalls(String text) {
     }
   }
   out = out.replaceAll(RegExp(r'<\/?tool_call>|<\/?function_call>|```(?:json|tool_code)?'), ' ');
+  // The app's own context lines, echoed back: Gemma 4 E2B began a reply with
+  // "[Screen help me decide]" after the record became short keys (headless
+  // emulator, 2026-11-10). What the app told the model is never the reply.
+  out = out.replaceAll(RegExp(r'\[(?:Screen|Listings|Already set|A filter card)\b[^\]]*\]'), ' ');
   return out.replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim();
+}
+
+/// `present(...)` calls a model wrote into its reply as text, with the reply
+/// left once they are removed. Arguments are read in the shape the prompt
+/// shows (`key: "value", key: [{id: "a", label: "A"}]`); a call whose
+/// arguments cannot be read is still removed from the text, so code never
+/// reaches the person.
+({List<Map<String, Object?>> calls, String remainder}) extractWrittenCalls(String text) {
+  final calls = <Map<String, Object?>>[];
+  var out = text;
+  var i = out.indexOf('present(');
+  while (i >= 0) {
+    final open = i + 'present'.length;
+    var depth = 0;
+    var quoted = false;
+    var j = open;
+    for (; j < out.length; j++) {
+      final c = out[j];
+      if (c == '"') quoted = !quoted;
+      if (quoted) continue;
+      if (c == '(' || c == '[' || c == '{') depth++;
+      if (c == ')' || c == ']' || c == '}') {
+        depth--;
+        if (depth == 0) break;
+      }
+    }
+    if (j >= out.length) {
+      // Unclosed: the reply was cut off mid-call. Drop the rest.
+      out = out.substring(0, i);
+      break;
+    }
+    final args = _readWrittenArgs(out.substring(open + 1, j));
+    if (args != null) calls.add(args);
+    out = out.replaceRange(i, j + 1, ' ');
+    i = out.indexOf('present(', i);
+  }
+  return (calls: calls, remainder: out.replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim());
+}
+
+Map<String, Object?>? _readWrittenArgs(String inner) {
+  // Bare keys become JSON keys; strings are already double-quoted.
+  final json =
+      '{${inner.replaceAllMapped(RegExp(r'(^|[{,\s])([A-Za-z_]\w*)\s*:'), (m) => '${m[1]}"${m[2]}":')}}';
+  try {
+    final v = jsonDecode(json);
+    return v is Map ? Map<String, Object?>.from(v) : null;
+  } on FormatException {
+    return null;
+  }
 }
 
 bool _looksLikeToolCall(String json) =>

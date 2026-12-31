@@ -80,6 +80,13 @@ const int maxMultiChoiceOptions = 8;
 /// Most fields an `input_form` may ask for before it is a tax return.
 const int maxFormFields = 6;
 
+/// The question a choice gets when the model sent options without one.
+/// Gemma 4 E2B did, putting the question in its sentence instead (headless
+/// emulator, 2026-11-10); refusing the card left the person with a prose
+/// list to read. Neutral, because the model's own sentence above it says
+/// what is being asked.
+const String defaultChoiceQuestion = 'Which of these?';
+
 /// Validates the `question` and `options` of a choice-style component
 /// without changing them. More than [max] options is not an error; the
 /// request keeps the first [max] (see [PresentRequest.validate]), because a
@@ -339,6 +346,7 @@ final class PresentRequest {
     this.title,
     this.highlights = const [],
     this.props = const {},
+    this.replaces,
   });
 
   /// The component to show.
@@ -361,6 +369,11 @@ final class PresentRequest {
   /// component renders: an interaction component's question and options, a
   /// compare's listing ids; empty for components that take none.
   final Map<String, Object?> props;
+
+  /// The app's id of a card on screen this one takes the place of ("c12"),
+  /// read as its first `c<number>`; null to add the card as usual (design
+  /// notes 5.4, `replaces`).
+  final String? replaces;
 
   /// Validates the model's arguments against the registry and the tool that
   /// produced [resultTool]. Returns a request or a list of problems the model
@@ -390,6 +403,12 @@ final class PresentRequest {
         ? _strayProps(args) ?? given
         : given;
     final props = takesProps ? _propsOf(component, rawProps) : null;
+    if (props != null &&
+        (component.id == 'choice' || component.id == 'multi_choice') &&
+        props['options'] is List &&
+        '${props['question'] ?? ''}'.trim().isEmpty) {
+      props['question'] = defaultChoiceQuestion;
+    }
     if (props != null) errors.addAll(component.validateProps?.call(props) ?? const []);
     if (component.isInteraction) {
       // Built from props alone.
@@ -415,6 +434,10 @@ final class PresentRequest {
         title: args['title']?.toString(),
         highlights: highlights,
         props: props ?? const {},
+        replaces: switch (RegExp(r'c?(\d+)').firstMatch(args['replaces']?.toString() ?? '')) {
+          final m? => 'c${m.group(1)}',
+          null => null,
+        },
       ),
       errors: const [],
     );
@@ -451,7 +474,17 @@ final class PresentRequest {
   /// The keys of a present call that are not its own fields, as props, or
   /// null when there are none.
   static Map<String, Object?>? _strayProps(Map<String, Object?> args) {
-    const own = {'component', 'result_id', 'surface', 'title', 'highlights', 'props'};
+    const own = {
+      'component',
+      'result_id',
+      'surface',
+      'title',
+      'highlights',
+      'props',
+      'action',
+      'target',
+      'replaces',
+    };
     final stray = {
       for (final e in args.entries)
         if (!own.contains(e.key)) e.key: e.value,

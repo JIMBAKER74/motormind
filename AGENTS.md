@@ -1,41 +1,79 @@
-# Motormind AI — agent instructions
+# Motormind: instructions for every agent session
 
-This file replaces upstream `flutter_edge_ai`'s agent instructions on `develop`. The
-upstream rules were written for a package maintainer's release process and do not apply.
+A map, not a manual. This file replaces upstream `flutter_edge_ai`'s agent instructions;
+those were written for a package maintainer's release process and do not apply.
 
-## Ground rules
+## Before you do anything
 
-1. **Numbers come from tools.** Never let a model-generated string become a displayed
-   number. Finance math lives in `apps/motormind/packages/vehicle_finance`; see ADR 0002.
-2. **Pure Dart stays pure.** `vehicle_finance` and `advisor_core` must not import Flutter or
-   any inference SDK. They run with `dart test` alone.
-3. **Disclosure wording has one home**: `advisor_core/lib/src/policy/disclosures.dart`.
-   Bump `version` when wording changes.
-4. **Do not edit `packages/`** unless the app needs a fix. Prefix such commits with
-   `upstream patch:`.
-5. **No secrets in the tree.** Hugging Face tokens live in secure storage or
-   `--dart-define`; `config.json` files are git-ignored. Firebase identifiers come from an
-   ignored `firebase.env` at build time and are never committed; without it analytics is a
-   no-op.
-6. **Keep the backlog current.** When a story lands, mark it in `BACKLOG.md` with the
-   commit. New decisions get an ADR in `docs/adr/`.
-7. **Commit attribution:** no AI co-author trailer on commits; the README carries one
-   "built with AI coding assistance" line instead.
-8. **Comments say why.** `///` on every public member of the pure-Dart packages (the lint
-   enforces it), Effective Dart style: what a member means, its units, who supplies it.
-   No "we", no chat tone, no references to conversations. Developer log lines go through
-   `logDev` and never carry page content or the person's numbers.
-9. **Strings and numbers have one home.** Person-facing chat wording lives in
-   `ChatStrings`; a delay, cap or threshold is a named constant with its reason beside it.
+1. **Know your team.** The first message of a session names it: project, mobile, browser
+   or plugin. Each has its own folder and questions file ([`kb/teams.md`](kb/teams.md)).
+2. Read [`kb/README.md`](kb/README.md) and [`kb/product.md`](kb/product.md). If the code and
+   `kb/` disagree, the code is right: fix `kb/` in the same round.
+3. Read the newest twenty entries of [`kb/lessons.md`](kb/lessons.md).
+4. Read the newest round of your team's questions file, including every answer, and any
+   file of questions addressed to your team by another team.
+5. Run `git branch --show-current` and `git fetch` before your first commit (L-8).
 
-## Working style
+## Turning answers into work
 
-- The owner is relearning Flutter and wants trade-offs written down. When choosing a
-  package or pattern, add two sentences on the alternatives to the relevant doc.
-- Prefer small, reviewable commits on `develop`. Branch from `develop` for larger stories.
-- Tests before merge: `dart test` in both pure packages; `flutter analyze` and
-  `flutter test` in the app. `dart format .` everywhere (page width 100).
+- An answer that settles something becomes a numbered rule (`R-AREA-n`) in
+  `kb/requirements/`, with the owner's words quoted first, word for word. Never edit an
+  answer; never renumber a rule.
+- Code, tests and documents change in the same round.
+- A test that guards a rule names it: `Guards: R-AREA-n`.
 
-## Toolchain
+## Asking
 
-See `docs/SETUP.md`. Flutter is installed at `~/flutter` (3.47); there is no FVM pin.
+- Ask in your team's questions file, not only in chat. Each question: the situation (what a
+  shopper or the owner would see), one **Question:** line, the options with your pick, and
+  a **default** that holds if nobody answers. One matter per question.
+- If a decision is the owner's and you can take the obvious default, take it, build it, and
+  ask whether it should change.
+- A concern says what would happen, what to do about it, and by when.
+
+## Reporting
+
+- Done means seen: on a device or emulator, or read back from a built file. Say what a
+  result depended on that the owner will not have when they open it by hand.
+- Before saying a platform or a site "cannot" do something, check the code. If the limit
+  is ours, say "not built" and what building it takes.
+- A mistake worth remembering becomes a lesson: what we believed, what was true, how it was
+  found, and the rule from then on.
+
+## Rules that never bend
+
+1. **Numbers come from code, never from a model** (R-PROD-7, ADR 0002). Finance math lives in
+   tested functions: `mobile/core` (Kotlin) and `apps/motormind/packages/vehicle_finance`
+   (Dart). The two must give the same figure for the same deal.
+2. **Read only what the shopper opens** (R-PROD-2). Never load sites in a loop, collect pages
+   the shopper did not open, or get around a site's checks; a site's verification is the
+   shopper's to answer. Every restart of an app that opens a site counts as a page load.
+3. **Pure cores stay pure.** `mobile/core`, `vehicle_finance` and `advisor_core` import no UI
+   and no inference engine.
+4. **No secrets in the tree.** Tokens live in secure storage or build-time defines;
+   `config.json`, `firebase.env` and `local.properties` are ignored.
+5. **This repository is public and names no other project** (R-PUB-1).
+6. **No AI co-author line on commits.** The README carries one line on AI assistance.
+7. **Comments say why**, in the reader's terms: what a member means, its units, who supplies
+   it. No "we", no chat tone, no references to conversations. Log lines never carry page
+   content or the shopper's numbers.
+8. **Strings and numbers have one home.** Person-facing wording in one place per app; a
+   delay, cap or threshold is a named constant with its reason beside it.
+9. **Do not edit `packages/`** (upstream `flutter_edge_ai`) unless an app needs a fix; prefix
+   such commits `upstream patch:`.
+
+## Where things go
+
+| What | Where |
+|---|---|
+| What is true now, rules, lessons | `kb/` |
+| A team's plan, build steps and status | the team's folder (`mobile/docs/KMP.md`) |
+| Architecture decisions | `docs/adr/`, numbered |
+| Measurements from devices | `docs/MEASUREMENTS.md` |
+| Questions for the owner | the team's questions file, outside this repository |
+
+## Toolchains
+
+Mobile (KMP): Kotlin 2.3.21, AGP 9.4.1, Compose Multiplatform 1.12.1, Gradle 9.8.1, JDK 21;
+[`mobile/docs/KMP.md`](mobile/docs/KMP.md). Flutter app: Flutter 3.47 at `~/flutter`;
+[`docs/SETUP.md`](docs/SETUP.md).

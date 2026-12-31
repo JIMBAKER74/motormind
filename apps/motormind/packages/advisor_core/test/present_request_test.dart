@@ -272,4 +272,44 @@ void main() {
     expect(form.errors, isEmpty);
     expect((form.request!.props['fields'] as List).single, containsPair('id', 'down'));
   });
+
+  test('replaces names the card it takes the place of, read as its id', () {
+    Map<String, Object?> choice(Object? replaces) => {
+      'component': 'choice',
+      'question': 'Which matters more?',
+      'options': [
+        {'id': 'price', 'label': 'Price'},
+        {'id': 'miles', 'label': 'Miles'},
+      ],
+      'replaces': ?replaces,
+    };
+    expect(PresentRequest.validate(choice('c7'), resultTool: null).request!.replaces, 'c7');
+    expect(PresentRequest.validate(choice('c7 choice'), resultTool: null).request!.replaces, 'c7');
+    expect(PresentRequest.validate(choice(null), resultTool: null).request!.replaces, isNull);
+    // Not a prop of the card.
+    expect(
+      PresentRequest.validate(choice('c7'), resultTool: null).request!.props,
+      isNot(contains('replaces')),
+    );
+  });
+
+  test('a choice with options but no question is shown, with a neutral question', () {
+    // What Gemma 4 E2B sent for "help me decide" (headless emulator,
+    // 2026-11-10): options, a stray form field, no question.
+    final v = PresentRequest.validate({
+      'component': 'choice',
+      'options': [
+        {'id': 'room', 'label': 'Room'},
+        {'id': 'cost', 'label': 'Low cost'},
+        {'id': 'fun', 'label': 'Fun to drive'},
+      ],
+      'fields': [
+        {'id': 'x', 'label': 'X', 'type': 'text'},
+      ],
+    }, resultTool: null);
+    expect(v.errors, isEmpty);
+    expect(v.request!.props['question'], defaultChoiceQuestion);
+    // Without options there is still nothing to show.
+    expect(PresentRequest.validate({'component': 'choice'}, resultTool: null).errors, isNotEmpty);
+  });
 }

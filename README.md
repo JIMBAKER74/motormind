@@ -1,42 +1,55 @@
-# Motormind AI
+# Motormind
 
-> **This is an exploratory prototype, built for demonstration. It is not a product and it
-> is not release-ready.** Please read it that way: the point is to try an idea (an
-> on-device model composing the screen from a conversation) on a real phone, find out
-> what breaks, and write down what was learned. Things that are expected of a product,
-> such as a finished interface, stable behavior across sites, release signing, privacy
-> and policy documents, accessibility and localization, are either partial or not
-> started; the [Experimental status](#experimental-status) section says which. The
-> numbers in [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md) come from unscripted sessions
-> on one phone, not from a benchmark. Nothing here is advice about buying a vehicle, and
-> the finance figures are illustrative.
->
-> **Status, October 2026.** The finance engine, its guards and the disclosures are tested
-> and stable. The dynamic-design parts are at a prototype stage and their contracts are
-> still changing. Gemma 4 E2B holds a conversation, calls the finance tools, reads
-> listing pages through the in-app browser, and the app composes the screen from cards, a
-> live filters card and a display decision table. Work happens on `develop`.
-> Backlog: [BACKLOG.md](BACKLOG.md). Docs: [docs/](docs/README.md).
+> **An exploratory demonstration, not a product.** It tries an idea on real phones and
+> browsers, finds out what breaks, and writes down what was learned. Nothing here is
+> advice about buying a vehicle, and every finance figure is illustrative.
+
+**Car shopping, presented for the shopper.** Searching for a car means reading many sites,
+each laid out the way its business wants it seen. Motormind presents the data a shopper is
+looking at in the shopper's terms instead: their listings side by side, filtered by what
+they care about, with the costs worked out by tested code. It reads only what the shopper
+opens, in their own browser, and takes nothing else.
+
+**How the AI is arranged.** A central AI does the reasoning. An on-device model is its
+helper: it reads the page, helps filter, and tells the central AI what the shopper is
+doing but not saying, such as what they tap and what they spend time on. Numbers never
+come from a model. The product in a page: [`kb/product.md`](kb/product.md).
+
+**Three teams** work on the same question, how to make car shopping better this way, each
+in its own folder:
+
+| Team | Folder | What it is | Status |
+|---|---|---|---|
+| Mobile | [`mobile/`](mobile/) | The phone app, Kotlin Multiplatform on Android and iOS | Runs Gemma on-device and the shared finance core on Android (emulator) and iOS (simulator); not yet on a real phone |
+| Browser | [`browser/`](browser/) | A concept browser built for car shopping | concept, no code |
+| Plugin | [`plugin/`](plugin/) | A concept extension for the browser a shopper already uses | concept, no code |
+
+How the teams work, and the rules every session follows: [`AGENTS.md`](AGENTS.md) and
+[`kb/`](kb/README.md). The project is built with AI coding agents under a written method:
+the owner's answers become numbered rules, the code cites them, and the mistakes become
+lessons ([`kb/lessons.md`](kb/lessons.md)).
+
+## The Flutter app (the earlier version)
+
+The rest of this page describes the first version, a Flutter app in
+[`apps/motormind`](apps/motormind), which stays as the reference until the Kotlin
+Multiplatform app replaces it. In it, the on-device model also composed the screen from a
+registry of components ("dynamic design"); that is now treated as tooling, and paused for
+the on-device model ([`kb/requirements/product.md`](kb/requirements/product.md), R-PROD-5
+and R-PROD-6).
 
 An on-device AI companion for finding and financing a personal vehicle, built in Flutter.
 The language model runs **on the phone**. The financial math runs in **deterministic,
 unit-tested Dart**. The app is **a tool, not a salesperson**: it does not sell, lease,
-finance or refer, and it is paid by no one for any transaction.
+finance or refer, and it is paid by no one for any transaction. The use case comes from
+Deloitte's *The AI Dossier* (2026) ([docs/DELOITTE_MAPPING.md](docs/DELOITTE_MAPPING.md));
+Motormind is not affiliated with or endorsed by Deloitte.
 
-The use case comes from Deloitte's *The AI Dossier* (2026), which describes an "AI assistant
-for vehicle buying and leasing": agents that match a buyer to vehicles, analyze total cost
-of ownership and lease terms with full transparency, and guide the buyer through a decision
-most people find intimidating. [docs/DELOITTE_MAPPING.md](docs/DELOITTE_MAPPING.md) maps
-this design to that use case's pillars and trust principles. Motormind AI is not affiliated
-with or endorsed by Deloitte. The broader idea the project explores is **UI composed
-at runtime from the conversation** rather than pre-designed screens
-([ADR 0006](docs/adr/0006-generative-ui.md)).
-
-## Analytics and the Firebase key
+### Analytics and the Firebase key
 
 The app can report anonymous usage counts to Firebase Analytics. The Firebase project identifiers (an API key, app id, sender id and project id) are supplied at build time from a local `firebase.env` file and are not in this repository; without the file, analytics is a no-op and the app runs normally. Google's documentation is explicit that these identifiers are [public by design](https://firebase.google.com/docs/projects/api-keys): they name a project, and access is governed by IAM, Firebase Security Rules and App Check, not by secrecy. They are kept out of the repository for two other reasons. A clone that builds from source should report to its own project, or to nobody, rather than to mine. And an identifier that looks like a secret gets flagged as one by every automated scanner and by most reviewers, which is a conversation that costs more than it is worth. The key in use is restricted in Google Cloud to the Analytics and Installations APIs and to this app's package and signing certificate. Builds I distribute carry it; the repository does not. No analytics parameter may carry free text or a number; see `lib/services/analytics.dart`.
 
-## Experimental status
+### Experimental status
 
 The vehicle use case is the carrier; the thesis is dynamic design, and it is a prototype.
 A reviewer should expect rough edges in every session: a model that goes quiet, a page a
@@ -65,7 +78,7 @@ The decisions taken so far are in [ADR 0006](docs/adr/0006-generative-ui.md) and
 [ADR 0008](docs/adr/0008-display-agent-and-cards-stage.md). The design notes and the
 experiment log live outside the repository until they stabilize.
 
-## What it does
+### What it does
 
 - **Converses** about what the buyer needs, wants and can afford, in a tone the buyer
   picks (practical, stretch, just for fun, detailed budgeting). Income, credit band,
@@ -100,7 +113,7 @@ experiment log live outside the repository until they stabilize.
 Planned, not built: form filling on approved sites with a preview and a confirm every
 time; the disclosures on the web; a light model for older phones.
 
-## What it does not do
+### What it does not do
 
 - Sell, lease, finance, or pass information to any lender or dealer.
 - Pull credit or enter Social Security, account or payment details anywhere.
@@ -114,12 +127,13 @@ results or ranking. The demo build has none.
 
 | Path | What it is |
 |---|---|
-| `apps/motormind/packages/vehicle_finance/` | Pure Dart finance engine with tests |
-| `apps/motormind/packages/advisor_core/` | Pure Dart tool specs, finance tool handlers, narration guard, policy check, disclosures, buyer profile, component registry; with tests |
-| `apps/motormind/` | The Flutter app: conversation, stage and cards, live search and filters, web pane with reading recipes and captures, model catalog (Riverpod 3, go_router) |
-| `packages/` | Upstream `flutter_edge_ai` packages: inference engines, agent loop, speech, RAG, diagnostics |
-| `docs/` | Architecture, setup, models, decisions ([index](docs/README.md)) |
-| `BACKLOG.md` | Epics, features and user stories |
+| `AGENTS.md`, `kb/` | The map every session reads, and what is true now: the product, the rules, the lessons, how the teams work |
+| `mobile/` | The mobile team: the Kotlin Multiplatform app (`core`, `engine`, `shared`, `iosApp`) |
+| `browser/`, `plugin/` | The browser and plugin teams' concepts |
+| `apps/motormind/` | The Flutter app (the earlier version), with its pure Dart packages `vehicle_finance` and `advisor_core` |
+| `packages/` | Upstream `flutter_edge_ai` packages the Flutter app uses |
+| `docs/` | Architecture decisions, measurements, setup and the Flutter app's docs ([index](docs/README.md)) |
+| `BACKLOG.md` | The Flutter app's epics and stories |
 
 This repository is a trimmed fork of [DenisovAV/flutter_edge_ai](https://github.com/DenisovAV/flutter_edge_ai)
 (formerly `flutter_gemma`), the on-device LLM toolkit for Flutter.
@@ -127,7 +141,9 @@ This repository is a trimmed fork of [DenisovAV/flutter_edge_ai](https://github.
 
 ## Building and running
 
-Toolchain install is in [docs/SETUP.md](docs/SETUP.md). The two Dart packages run on the
+The Kotlin Multiplatform app: [mobile/docs/KMP.md](mobile/docs/KMP.md).
+
+The Flutter app's toolchain install is in [docs/SETUP.md](docs/SETUP.md). The two Dart packages run on the
 Dart VM alone; the app's widget tests need Flutter.
 
 ```bash

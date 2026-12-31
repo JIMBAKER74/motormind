@@ -1,3 +1,4 @@
+import 'package:advisor_core/advisor_core.dart' show ArrangeAction, ArrangeTarget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../chat/chat_state.dart';
@@ -54,6 +55,17 @@ final class StageNotifier extends Notifier<StageState> {
   @override
   StageState build() => const StageState();
 
+  /// What the person did to the stage by hand since the model's last turn,
+  /// for the `changed` field of the context record (design notes 5.3).
+  final List<String> _byPerson = [];
+
+  /// Returns and forgets [_byPerson].
+  List<String> takePersonChanges() {
+    final out = [..._byPerson];
+    _byPerson.clear();
+    return out;
+  }
+
   /// Adds a component at the front. [bringForward] flips to Cards; the live
   /// search leaves the web page in view and only badges the Cards tab.
   void show(ShownComponent c, {bool bringForward = true}) {
@@ -74,6 +86,17 @@ final class StageNotifier extends Notifier<StageState> {
     );
   }
 
+  /// Puts [c] in the place of the card with the app's [id] ("c12") and
+  /// shows it large; the old card leaves the stage. False when no card has
+  /// that id (design notes 5.4, `replaces`).
+  bool replace(String id, ShownComponent c) {
+    final i = state.cards.indexWhere((s) => 'c${s.id}' == id);
+    if (i < 0) return false;
+    final cards = [...state.cards]..[i] = c;
+    state = state.copyWith(cards: cards, focus: i, mode: StageMode.cards, userSet: false);
+    return true;
+  }
+
   /// Drops the cards matching [test] and focuses the newest remaining one.
   void removeWhere(bool Function(ShownComponent) test) =>
       state = state.copyWith(cards: state.cards.where((s) => !test(s)).toList(), focus: 0);
@@ -81,7 +104,37 @@ final class StageNotifier extends Notifier<StageState> {
   /// Shows card [i] large (from the chip strip).
   void focusCard(int i) {
     assert(i >= 0 && i < state.cards.length, 'card index $i out of range');
+    _byPerson.add('opened c${state.cards[i].id}');
     state = state.copyWith(focus: i.clamp(0, state.cards.length - 1), mode: StageMode.cards);
+  }
+
+  /// The model's change to a card already on the stage: the card with the
+  /// app's id in [target] ("c12"), else the newest card showing its
+  /// component (from its result, when given), is shown large or taken off.
+  /// False when there is no such card. Focusing brings the cards forward, as
+  /// the person asked for that card; closing the last card leaves the page
+  /// in view.
+  bool arrange(ArrangeAction action, ArrangeTarget target) {
+    final id = int.tryParse(target.id?.replaceFirst(RegExp('^c', caseSensitive: false), '') ?? '');
+    final i = state.cards.indexWhere(
+      (c) => target.id != null
+          ? c.id == id
+          : c.request.component.id == target.componentId &&
+                (target.resultId == null || c.result?.id == target.resultId),
+    );
+    if (i < 0) return false;
+    switch (action) {
+      case ArrangeAction.focus:
+        state = state.copyWith(focus: i, mode: StageMode.cards, userSet: false);
+      case ArrangeAction.close:
+        final left = [...state.cards]..removeAt(i);
+        state = state.copyWith(
+          cards: left,
+          focus: 0,
+          mode: left.isEmpty ? StageMode.web : state.mode,
+        );
+    }
+    return true;
   }
 
   /// The page needs to be seen (a read in progress, a human check, an
@@ -89,7 +142,10 @@ final class StageNotifier extends Notifier<StageState> {
   void showWeb() => state = state.copyWith(mode: StageMode.web, userSet: true);
 
   /// From the person's own Web/Cards control.
-  void setMode(StageMode m) => state = state.copyWith(mode: m, userSet: true);
+  void setMode(StageMode m) {
+    if (m != state.mode) _byPerson.add('switched to ${m.name}');
+    state = state.copyWith(mode: m, userSet: true);
+  }
 
   /// From the display decision; never overrides a manual flip.
   void applyDecision(StageMode m) {

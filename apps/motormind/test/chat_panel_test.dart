@@ -83,6 +83,38 @@ class ScriptedDriver implements ChatDriver {
         'ids': [opened.group(2), opened.group(3)],
       });
       yield const DriverText('Here they are side by side.');
+    } else if (userText.endsWith('back to the list')) {
+      // A card already on screen, focused rather than presented again.
+      await onToolCall('present', {'component': 'vehicle_card', 'action': 'focus'});
+      yield const DriverText('Here is the list again.');
+    } else if (RegExp(r'ask again (c\d+)$').firstMatch(userText) case final m?) {
+      await onToolCall('present', {
+        'component': 'choice',
+        'question': 'Which matters more?',
+        'options': [
+          {'id': 'room', 'label': 'Room'},
+          {'id': 'cost', 'label': 'Low cost'},
+        ],
+        'replaces': m.group(1),
+      });
+      yield const DriverText('Let me ask it another way.');
+    } else if (RegExp(r'only (L\d+) instead of (c\d+)$').firstMatch(userText) case final m?) {
+      await onToolCall('present', {
+        'component': 'vehicle_card',
+        'ids': [m.group(1)],
+        'replaces': m.group(2),
+      });
+      yield const DriverText('Just that one.');
+    } else if (RegExp(r'focus (c\d+)$').firstMatch(userText) case final m?) {
+      await onToolCall('present', {'action': 'focus', 'target': m.group(1)});
+      yield const DriverText('There.');
+    } else if (RegExp(r'close (c\d+)$').firstMatch(userText) case final m?) {
+      await onToolCall('present', {'action': 'close', 'target': m.group(1)});
+      yield const DriverText('Done.');
+    } else if (userText.endsWith('close the comparison')) {
+      await onToolCall('present', {'component': 'vehicle_compare', 'action': 'close'});
+      await onToolCall('present', {'component': 'vehicle_compare', 'action': 'close'});
+      yield const DriverText('Closed.');
     } else if (userText.contains('long story')) {
       if (overflowsLeft > 0) {
         overflowsLeft--;
@@ -378,31 +410,83 @@ void main() {
       );
       // The warm-up carried the first screen line.
       final first = s.driver.warmUps.single;
-      expect(s.driver.prompts.last, isNot(contains('[Screen:')));
+      expect(s.driver.prompts.last, isNot(contains('[Screen ')));
+      // The record (design notes 5.3) in its compact form: the goal names
+      // the live question by id; the active list is by region, with * for
+      // the card shown large.
       expect(
         first,
-        contains(
-          '[Screen: the person is not yet saying how they shop; stage cards: listings search-',
+        matches(
+          RegExp(
+            r'\[Screen goal=answer c\d+; mode="not said yet"; panel=docked; view=cards; kb=down; ',
+          ),
         ),
       );
-      expect(first, contains('L1-L2, 2 cars, focused'));
-      expect(first, contains('choice "How are you shopping today?"'));
-      expect(first, contains('keyboard down.]'));
-      // Never a price in the screen line.
-      expect(RegExp(r'\[Screen:[^\]]*\$').hasMatch(first), isFalse);
+      expect(first, matches(RegExp(r'conv=c\d+ choice "How are you shopping today\?"')));
+      expect(first, matches(RegExp(r'stage=c\d+\* vehicle_card search-\d+ 2 cars\]')));
+      expect(ContextRecorder.estimateTokens(first), lessThanOrEqualTo(55));
+      // Never a price in the record.
+      expect(RegExp(r'\[Screen[^\]]*\$').hasMatch(first), isFalse);
       // The same screen next turn: no line at all.
       await _turn(
         tester,
         s,
         () => s.container.read(chatServiceProvider.notifier).send('just looking still'),
       );
-      expect(s.driver.prompts.last, isNot(contains('[Screen:')));
+      expect(s.driver.prompts.last, isNot(contains('[Screen ')));
+    });
+
+    testWidgets('what changed travels with the next turn: the person\'s taps on the stage', (
+      tester,
+    ) async {
+      final s = await _start(tester, fullscreen: false);
+      final chat = s.container.read(chatServiceProvider.notifier);
+      await _turn(tester, s, () => chat.send('just looking around'));
+      s.container.read(stageProvider.notifier).setMode(StageMode.web);
+      await tester.pumpAndSettle();
+      await _turn(tester, s, () => chat.send('just looking still'));
+      final p = s.driver.prompts.last;
+      expect(p, contains('new=switched to web'));
+      // The frame and the active list changed with it (the cards are
+      // hidden); the goal did not (the opening question is still live), so
+      // it is not sent again.
+      expect(p, contains('view=web'));
+      expect(p, matches(RegExp(r'stage=c\d+~ vehicle_card')));
+      expect(p, isNot(contains('goal=')));
+      // The turn's stats carry the context's size.
+      expect(s.container.read(turnStatsProvider).first.contextTokens, greaterThan(0));
+    });
+
+    testWidgets('a long absence is told to the model, which may orient the person', (tester) async {
+      final s = await _start(tester, fullscreen: false);
+      final chat = s.container.read(chatServiceProvider.notifier);
+      await _turn(tester, s, () => chat.send('just looking around'));
+      final before = s.driver.prompts.length;
+      final t0 = DateTime(2026, 11, 8, 9);
+      // A glance away: nothing.
+      chat
+        ..appHidden(now: t0)
+        ..appShown(now: t0.add(const Duration(seconds: 30)));
+      await tester.pumpAndSettle();
+      expect(s.driver.prompts, hasLength(before));
+      // Forty minutes: a quiet turn, with the absence in its record.
+      chat.appHidden(now: t0);
+      await _turn(tester, s, () async => chat.appShown(now: t0.add(const Duration(minutes: 40))));
+      final p = s.driver.prompts.last;
+      expect(p, contains('came back after 40m'));
+      expect(p, contains('new=returned 40m'));
+      expect(s.container.read(turnStatsProvider).first.detail, 'returned');
+      // No bubble for the person, who said nothing.
+      expect(
+        s.container.read(chatServiceProvider).messages.where((m) => m.text.contains('came back')),
+        isEmpty,
+      );
     });
 
     testWidgets('the session warms up at launch, and a first turn waits for it', (tester) async {
       final gate = Completer<void>();
       final s = await _start(tester, warmGate: gate);
-      expect(s.driver.warmUps.single, contains('[Screen:'));
+      expect(s.driver.warmUps.single, contains('[Screen '));
       final sent = s.container.read(chatServiceProvider.notifier).send('hello there');
       await tester.pump();
       // The person's words are on screen at once; the model gets them when
@@ -416,7 +500,7 @@ void main() {
       });
       await tester.pumpAndSettle();
       // The warm-up already told it what is on screen.
-      expect(s.driver.prompts.single, isNot(contains('[Screen:')));
+      expect(s.driver.prompts.single, isNot(contains('[Screen ')));
       final triggers = s.container.read(turnStatsProvider).map((t) => t.trigger);
       expect(triggers, [TurnTrigger.typed, TurnTrigger.warmUp]);
     });
@@ -458,6 +542,86 @@ void main() {
       expect(
         s.container.read(chatServiceProvider).messages.map((m) => m.text),
         contains('Buying now'),
+      );
+    });
+
+    testWidgets('a question can be set aside; it collapses and the model hears of it', (
+      tester,
+    ) async {
+      final s = await _start(tester);
+      expect(find.byKey(const Key('card-choice')), findsOneWidget);
+      // No turn needed: it leaves the screen at once.
+      await tester.tap(find.byKey(const Key('dismiss-choice')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('card-choice')), findsNothing);
+      expect(find.textContaining(ChatStrings.setAside), findsOneWidget);
+      expect(s.driver.prompts, isEmpty);
+      await _turn(
+        tester,
+        s,
+        () => s.container.read(chatServiceProvider.notifier).send('just looking around'),
+      );
+      final p = s.driver.prompts.last;
+      expect(p, matches(RegExp(r'new=set aside c\d+')));
+      // Off the active list too: nothing is live in the conversation.
+      expect(p, contains('conv=none'));
+    });
+
+    testWidgets('the model opens the filters card or sets a question aside by its id', (
+      tester,
+    ) async {
+      final s = await _start(tester, fullscreen: false);
+      await _chooseMode(tester, s, 'browsing');
+      final chat = s.container.read(chatServiceProvider.notifier);
+      int idOf(String component) => s.container
+          .read(chatServiceProvider)
+          .timeline
+          .whereType<ComponentEntry>()
+          .lastWhere((e) => e.shown.request.component.id == component)
+          .shown
+          .id;
+      await _turn(tester, s, () => chat.send('focus c${idOf('search_filters')}'));
+      expect(s.container.read(searchProvider).userExpanded, isTrue);
+      final question = s.container
+          .read(chatServiceProvider)
+          .timeline
+          .whereType<ComponentEntry>()
+          .where((e) => e.shown.request.component.id == 'choice' && !e.shown.answered)
+          .lastOrNull;
+      if (question != null) {
+        await _turn(tester, s, () => chat.send('close c${question.shown.id}'));
+        final after = s.container
+            .read(chatServiceProvider)
+            .timeline
+            .whereType<ComponentEntry>()
+            .firstWhere((e) => e.shown.id == question.shown.id);
+        expect(after.shown.dismissed, isTrue);
+      }
+    });
+
+    testWidgets('a new question can take an old one\'s place in the conversation', (tester) async {
+      final s = await _start(tester);
+      final old = s.container
+          .read(chatServiceProvider)
+          .timeline
+          .whereType<ComponentEntry>()
+          .firstWhere((e) => e.shown.request.component.id == 'choice')
+          .shown;
+      await _turn(
+        tester,
+        s,
+        () => s.container.read(chatServiceProvider.notifier).send('ask again c${old.id}'),
+      );
+      final shown = s.container
+          .read(chatServiceProvider)
+          .timeline
+          .whereType<ComponentEntry>()
+          .map((e) => e.shown)
+          .toList();
+      expect(shown.firstWhere((x) => x.id == old.id).dismissed, isTrue);
+      expect(
+        shown.where((x) => !x.answered).map((x) => x.request.props['question']),
+        contains('Which matters more?'),
       );
     });
 
@@ -650,6 +814,57 @@ void main() {
       expect(stage.cards.map((c) => c.request.component.id), contains('vehicle_card'));
       // Its stats say what started it.
       expect(s.container.read(turnStatsProvider).first.trigger, TurnTrigger.signal);
+
+      // Asked to go back, the model focuses the listings card already there
+      // instead of adding a copy.
+      final count = stage.cards.length;
+      final chat = s.container.read(chatServiceProvider.notifier);
+      await _turn(tester, s, () => chat.send('back to the list'));
+      var now = s.container.read(stageProvider);
+      expect(now.cards, hasLength(count));
+      expect(now.focused!.request.component.id, 'vehicle_card');
+      expect(now.mode, StageMode.cards);
+
+      // By the app's id, as the active list names it; an id that is not
+      // there gets the stage's list back, and nothing changes.
+      await _turn(tester, s, () => chat.send('close c999'));
+      expect(s.container.read(stageProvider).cards, hasLength(count));
+      final listingsId = now.cards.firstWhere((c) => c.request.component.id == 'vehicle_card').id;
+      expect(s.driver.prompts.last, contains('stage='));
+      await _turn(tester, s, () => chat.send('close c$listingsId'));
+      now = s.container.read(stageProvider);
+      expect(now.cards.map((c) => c.request.component.id), isNot(contains('vehicle_card')));
+
+      // Closed, the compare leaves the stage; a second close finds nothing.
+      await _turn(tester, s, () => chat.send('close the comparison'));
+      now = s.container.read(stageProvider);
+      expect(now.cards.map((c) => c.request.component.id), isNot(contains('vehicle_compare')));
+      expect(find.byKey(const Key('compare-L1')), findsNothing);
+    });
+
+    testWidgets('a card can take another\'s place on the stage, where it was', (tester) async {
+      final s = await _start(tester, fullscreen: false);
+      await _chooseMode(tester, s, 'browsing');
+      await tester.tap(find.text('2021 Honda CR-V EX'));
+      await tester.pumpAndSettle();
+      await _turn(tester, s, () => tester.tap(find.text('2023 BMW X3')));
+      var stage = s.container.read(stageProvider);
+      final compare = stage.cards.firstWhere((c) => c.request.component.id == 'vehicle_compare');
+      final at = stage.cards.indexOf(compare);
+      final count = stage.cards.length;
+      await _turn(
+        tester,
+        s,
+        () => s.container
+            .read(chatServiceProvider.notifier)
+            .send('only L1 instead of c${compare.id}'),
+      );
+      stage = s.container.read(stageProvider);
+      expect(stage.cards, hasLength(count));
+      expect(stage.cards.map((c) => c.id), isNot(contains(compare.id)));
+      expect(stage.cards[at].request.component.id, 'vehicle_card');
+      expect(stage.cards[at].request.props['ids'], ['L1']);
+      expect(stage.focused, same(stage.cards[at]));
     });
 
     testWidgets('three quick taps on one tile make Motormind ask, and a bigger photo follows', (
