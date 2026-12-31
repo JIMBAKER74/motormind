@@ -1,7 +1,7 @@
 # On-device model options
 
-What each candidate buys and costs, written for the model picker in the app and for the
-"why this model" question in an interview. Facts about engines and formats come from the
+What each candidate buys and costs, written for the model picker in the app and for anyone
+asking why a model was chosen. Facts about engines and formats come from the
 upstream package docs in `packages/`; measured numbers will replace estimates once the
 diagnostics screen exists (VA-1.4).
 
@@ -68,8 +68,6 @@ update. So models are downloaded after install:
    either catalog model; the raw `google/gemma-4-E2B` checkpoint is not usable) or at a
    self-hosted mirror (your web server; needs HTTPS and range requests for resume). The manifest can be fetched
    remotely so new models appear without an app release.
-
-This is the "OTA binary delivery" story from the resume, made concrete.
 
 ## Switching at runtime
 
